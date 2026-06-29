@@ -1,19 +1,28 @@
-import { useState } from 'react';
-import './App.css';
+import { useState } from "react";
+import "./App.css";
 
 export default function App() {
   const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  const selectFile = (e) => {
+    const image = e.target.files[0];
+    if (!image) return;
+
+    setFile(image);
+    setPreview(URL.createObjectURL(image));
+    setResult(null);
+  };
+
   const handleUpload = async () => {
-    if (!file) return alert("No file selected.");
+    if (!file) return;
+
+    setLoading(true);
 
     const formData = new FormData();
     formData.append("file", file);
-
-    setResult(null);
-    setLoading(true);
 
     try {
       const res = await fetch("http://localhost:8000/analyze/", {
@@ -21,35 +30,76 @@ export default function App() {
         body: formData,
       });
 
-      setResult(await res.json());
-
-    } catch (error) {
-      console.error("Error: ", error);
-      alert("Failed to connect to backend.");
-    } finally {
-      setLoading(false);
+      const data = await res.json();
+      setResult(data);
+    } catch (err) {
+      alert("Unable to connect to backend.");
+      console.error(err);
     }
+
+    setLoading(false);
   };
 
-
   return (
-    <div style={{backgroundColor: "black", color: "green", minHeight: "100vh", padding: "2rem", fontFamily: "monospace"}}>
-      <h1>MedAssist AI</h1>
-      <input type="file" accept="image/*" onChange={(event) => setFile(event.target.files[0])} style={{marginTop: "1rem"}}/>
+    <div className="app">
 
-      <button onClick={handleUpload} disabled={!file || loading}>
-        {loading ? "Uploading..." : "Upload"}
-      </button>
+      <div className="card">
 
-      {result && (
-        <div>
-          <h2>Results</h2>
+        <h1>MedAssist AI</h1>
+        <p className="subtitle">
+          AI-powered Chest X-Ray Analysis
+        </p>
 
-          <p>
-            {JSON.stringify(result, null, 2)}
-          </p>
-        </div>
-      )}
+        <label className="uploadBox">
+
+          {preview ? (
+            <img
+              src={preview}
+              alt="preview"
+              className="preview"
+            />
+          ) : (
+            <>
+              <h2>Upload X-Ray</h2>
+              <p>Click to choose an image</p>
+            </>
+          )}
+
+          <input
+            type="file"
+            accept="image/*"
+            onChange={selectFile}
+            hidden
+          />
+
+        </label>
+
+        <button
+          onClick={handleUpload}
+          disabled={!file || loading}
+          className="uploadButton"
+        >
+          {loading ? "Analyzing..." : "Analyze Image"}
+        </button>
+
+        {loading && (
+          <div className="loader"></div>
+        )}
+
+        {result && (
+          <div className="results">
+
+            <h2>Analysis</h2>
+
+            <pre>
+              {JSON.stringify(result, null, 2)}
+            </pre>
+
+          </div>
+        )}
+
+      </div>
+
     </div>
   );
 }

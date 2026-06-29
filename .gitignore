@@ -8,6 +8,8 @@ __pycache__/
 node_modules/
 uploads/
 dist/
+back/data/images/*
+back/data/zips/*
 
 *.env
 
