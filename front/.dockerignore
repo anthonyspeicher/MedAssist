@@ -1,0 +1,13 @@
+# front
+build
+dist
+**/node_modules
+
+# docker
+Dockerfile
+.dockerignore
+
+# misc
+*.env
+*.log
+*.cache

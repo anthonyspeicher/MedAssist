@@ -1,0 +1,12 @@
+# back
+uploads/*
+data/*
+
+# docker
+Dockerfile
+.dockerignore
+
+# misc
+*.env
+*.log
+*.cache
