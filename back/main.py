@@ -8,8 +8,15 @@ from PIL import Image, UnidentifiedImageError
 import os
 from pathlib import Path
 import uuid
+from database import init_db
+
+UPLOAD_DIR = "/app/uploads"
 
 app = FastAPI(title="Chest X-Ray Diagnostic API")
+
+@app.on_event("startup")
+def startup():
+    init_db()
 
 def get_db():
     db = localSession()
@@ -34,11 +41,12 @@ def root():
 async def upload_file(file: UploadFile = File(...), db: Session = Depends(get_db)):
     # save file
     NEW_NAME = f"{uuid.uuid4()}_{file.filename}"
-    with open((Path("../uploads") / NEW_NAME), "wb") as f:
+    file_path = str(Path(UPLOAD_DIR)) + f"/{NEW_NAME}"
+    with open(file_path, "wb") as f:
         f.write(await file.read())
 
     # is random placeholder function currently
-    result = analyze_image(file.file)
+    result = analyze_image(file_path)
 
     # db entry with correct column names this time
     db_entry = Analysis(

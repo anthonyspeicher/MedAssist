@@ -20,3 +20,6 @@ class Analysis(Base):
     result = Column(String)
     confidence = Column(Float)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+def init_db():
+    Base.metadata.create_all(bind=engine)
