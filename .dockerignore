@@ -1,0 +1,21 @@
+# back
+uploads/*
+back/data/*
+venv
+
+# front
+build
+dist
+**/node_modules
+
+# docker, git
+.git
+.gitignore
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# misc
+*.env
+*.log
+*.cache
