@@ -1,17 +1,26 @@
-# random placeholder analysis
-import random
+# analyze image with the trained model
+from pathlib import Path
+import tensorflow as tf
 
-def analyze_image(file_obj):
-    # conditions in NIH dataset
-    conditions = [
-        "Atelectasis", "Consolidation", "Infiltration", "Pneumothorax",
-        "Edema", "Emphysema", "Fibrosis", "Effusion",
-        "Pneumonia", "Pleural_thickening", "Cardiomegaly",
-        "Nodule", "Mass", "Hernia"
-    ]
+# conditions in NIH dataset, same order as CONDITION_VECTOR in train.py
+CONDITIONS = [
+    "Atelectasis", "Consolidation", "Infiltration", "Pneumothorax",
+    "Edema", "Emphysema", "Fibrosis", "Effusion",
+    "Pneumonia", "Pleural_Thickening", "Cardiomegaly",
+    "Nodule", "Mass", "Hernia"
+]
+IMG_HEIGHT = 180
+IMG_WIDTH = 180
 
-    # super secret selection process, very optimized
-    condition = random.choice(conditions)
-    confidence = round(random.uniform(0.6, 0.99), 2)
+model = tf.keras.models.load_model(Path(__file__).parent / "medassist.keras")
 
-    return {"condition": condition, "confidence": confidence}
+def load_image(path):
+    # preprocessing
+    img = tf.io.decode_image(tf.io.read_file(path), channels=1, expand_animations=False)
+    return tf.image.resize(img, (IMG_HEIGHT, IMG_WIDTH))
+
+
+def analyze_image(file_path):
+    probs = model.predict(load_image(str(file_path))[None], verbose=0)[0]
+    top = int(probs.argmax())
+    return {"condition": CONDITIONS[top], "confidence": round(float(probs[top]), 2)}
