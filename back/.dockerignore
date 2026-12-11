@@ -1,6 +1,7 @@
 # back
 uploads/*
 data/*
+.venv/
 
 # docker
 Dockerfile

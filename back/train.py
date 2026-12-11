@@ -10,13 +10,13 @@ import PIL
 import tensorflow as tf
 from tensorflow import keras
 from tensorflow.keras import layers
-from tensorflow.keras.models import Sequential
 
 # config ------------------------------------------------
 DATA_DIR = Path("data/images/")
 BATCH_SIZE = 32
-IMG_HEIGHT = 180
-IMG_WIDTH = 180
+IMG_HEIGHT = 224
+IMG_WIDTH = 224
+HEAD_EPOCHS = 2
 EPOCHS = 10
 CONDITION_VECTOR = [
     "Atelectasis",
@@ -28,7 +28,7 @@ CONDITION_VECTOR = [
     "Fibrosis",
     "Effusion",
     "Pneumonia",
-    "Pleural_Thickening",  # spelled as in the CSV
+    "Pleural_Thickening",
     "Cardiomegaly",
     "Nodule",
     "Mass",
@@ -42,7 +42,10 @@ print(f"Images found: {len(list(DATA_DIR.glob('*.png')))}")
 df = pd.read_csv("data/Data_Entry_2017_v2020.csv")
 df = df[df["Image Index"].map(lambda f: (DATA_DIR / f).exists())].reset_index(drop=True)
 labels = df["Finding Labels"].str.get_dummies(sep="|")
+
+# ensure condition vector :/
 assert set(labels.columns) <= set(CONDITION_VECTOR) | {"No Finding"}, f"unknown labels: {labels.columns}"
+
 labels = labels.reindex(columns=CONDITION_VECTOR, fill_value=0).astype("float32")
 print(f"Labeled images: {len(df)}")
 
@@ -71,40 +74,40 @@ train_ds = make_ds(train_mask, shuffle=True)
 val_ds = make_ds(val_mask)
 test_ds = make_ds(test_mask)
 
-# sigmoid per condition (multiple classifications per image)
-model = Sequential([
-    layers.Input((IMG_HEIGHT, IMG_WIDTH, 1)),
-    layers.Rescaling(1. / 255),
-    layers.Conv2D(16, 3, padding="same", activation="relu"),
-    layers.MaxPooling2D(),
-    layers.Conv2D(32, 3, padding="same", activation="relu"),
-    layers.MaxPooling2D(),
-    layers.Conv2D(64, 3, padding="same", activation="relu"),
-    layers.MaxPooling2D(),
-    layers.Flatten(),
-    layers.Dropout(0.3),
-    layers.Dense(128, activation="relu"),
-    layers.Dense(len(CONDITION_VECTOR), activation="sigmoid"),
-])
-model.compile(
-    optimizer="adam",
-    loss="binary_crossentropy",
-    metrics=[keras.metrics.AUC(multi_label=True, name="auc")],
-)
+# sigmoid output per condition on DenseNet121
+inputs = keras.Input((IMG_HEIGHT, IMG_WIDTH, 1))
+# grayscale
+x = layers.Concatenate()([inputs, inputs, inputs])
+x = layers.Rescaling(1. / 255)(x)
+x = layers.Normalization(mean=[0.485, 0.456, 0.406], variance=[0.229 ** 2, 0.224 ** 2, 0.225 ** 2])(x)
+base = keras.applications.DenseNet121(include_top=False, weights="imagenet", pooling="avg")
+x = base(x, training=False)
+x = layers.Dropout(0.3)(x)
+outputs = layers.Dense(len(CONDITION_VECTOR), activation="sigmoid")(x)
+model = keras.Model(inputs, outputs)
+
+checkpoint = keras.callbacks.ModelCheckpoint("medassist.keras", monitor="val_auc", mode="max", save_best_only=True)
+
+def train(learning_rate, epochs, callbacks):
+    model.compile(
+        optimizer=keras.optimizers.Adam(learning_rate),
+        loss="binary_crossentropy",
+        metrics=[keras.metrics.AUC(multi_label=True, name="auc")],
+    )
+    model.fit(train_ds, validation_data=val_ds, epochs=epochs, callbacks=callbacks)
+
+# stop training over pretrained layers
+base.trainable = False
 model.summary()
+train(1e-3, HEAD_EPOCHS, [checkpoint])
 
-# train
-model.fit(
-    train_ds,
-    validation_data=val_ds,
-    epochs=EPOCHS,
-    callbacks=[
-        keras.callbacks.ModelCheckpoint("medassist.keras", monitor="val_auc", mode="max", save_best_only=True),
-        keras.callbacks.EarlyStopping(monitor="val_auc", mode="max", patience=3, restore_best_weights=True),
-    ],
-)
+# fine-tune
+base.trainable = True
+train(1e-4, EPOCHS, [
+    checkpoint,
+    keras.callbacks.EarlyStopping(monitor="val_auc", mode="max", patience=3, restore_best_weights=True),
+])
 
-# model test
+# test model
 loss, auc = model.evaluate(test_ds)
 print(f"Tested loss: {loss}  Tested AUC: {auc}")
-

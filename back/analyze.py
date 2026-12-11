@@ -9,10 +9,8 @@ CONDITIONS = [
     "Pneumonia", "Pleural_Thickening", "Cardiomegaly",
     "Nodule", "Mass", "Hernia"
 ]
-IMG_HEIGHT = 180
-IMG_WIDTH = 180
-
 model = tf.keras.models.load_model(Path(__file__).parent / "medassist.keras")
+IMG_HEIGHT, IMG_WIDTH = model.input_shape[1:3]
 
 def load_image(path):
     # preprocessing

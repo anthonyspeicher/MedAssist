@@ -21,6 +21,7 @@ This is accomplished through a trained neural network that identifies these cond
 If you would like to train your own model:
 1. Navigate to the [data] (back/data) folder and run `bash download_images.sh`
 2. Navigate to the [backend] (back) folder and run `uv run python train.py`
+   - AMD GPU (with ROCm installed): from the root directory, run `docker compose run --rm train` instead
 
 
 ## Use

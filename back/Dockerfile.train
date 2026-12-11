@@ -1,0 +1,7 @@
+FROM rocm/tensorflow:latest
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir pandas matplotlib pillow
+
+CMD ["python", "train.py"]

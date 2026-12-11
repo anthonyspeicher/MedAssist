@@ -42,5 +42,22 @@ services:
     volumes:
       - ./front:/app
 
+  # AMD ROCm GPU training container
+  train:
+    profiles: ["train"]
+    build:
+      context: ./back
+      dockerfile: Dockerfile.train
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    security_opt:
+      - seccomp=unconfined
+    environment:
+      # RX 6700 XT (gfx1031) not supported by ROCm, run as gfx1030
+      - HSA_OVERRIDE_GFX_VERSION=10.3.0
+    volumes:
+      - ./back:/app
+
 volumes:
   postgres_data:
