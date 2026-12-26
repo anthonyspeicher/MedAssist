@@ -1,6 +1,6 @@
 from fastapi import FastAPI, File, HTTPException, UploadFile, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from analyze import analyze_image
+from analyze import analyze_image, load_image
 from database import localSession, Analysis
 from sqlalchemy.orm import Session
 from tensorflow.errors import InvalidArgumentError
@@ -44,10 +44,11 @@ async def upload_file(file: UploadFile = File(...), db: Session = Depends(get_db
         f.write(await file.read())
 
     try:
-        result = analyze_image(file_path)
+        img = load_image(file_path)
     except InvalidArgumentError:  # the decoder could not read it as an image
         Path(file_path).unlink()
         raise HTTPException(400, "Could not read that file. Upload a PNG or JPEG image.") from None
+    result = analyze_image(img)
 
     # db entry with correct column names this time
     db_entry = Analysis(
