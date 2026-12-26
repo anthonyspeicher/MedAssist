@@ -2,6 +2,7 @@ import ast
 import io
 from pathlib import Path
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -28,8 +29,7 @@ def test_upload_is_analyzed_and_saved(tmp_path, monkeypatch, format):
 
     assert response.status_code == 200
     body = response.json()
-    assert body["result"]["condition"] in analyze.CONDITIONS
-    assert 0 <= body["result"]["confidence"] <= 1
+    assert body["result"]["condition"] in [*analyze.CONDITIONS, "No clear finding"]
     with localSession() as db:
         row = db.get(Analysis, body["id"])
         assert row.result == body["result"]["condition"]
@@ -94,6 +94,22 @@ def test_model_failure_is_not_blamed_on_the_upload(tmp_path, monkeypatch):
         response = client.post("/analyze", files={"file": ("xray.png", image_bytes("PNG"), "image/png")})
     assert response.status_code == 500
     assert len(list(tmp_path.iterdir())) == 1
+
+
+@pytest.mark.parametrize("score, condition, confidence", [(0.19, "No clear finding", None), (0.21, "Edema", 0.21)])
+def test_low_top_score_names_no_condition(tmp_path, monkeypatch, score, condition, confidence):
+    scores = np.full((1, len(analyze.CONDITIONS)), 0.01)
+    scores[0, analyze.CONDITIONS.index("Edema")] = score
+    monkeypatch.setattr(analyze.model, "predict", lambda img, verbose: scores)
+    monkeypatch.setattr(main, "UPLOAD_DIR", str(tmp_path))
+    with TestClient(main.app) as client:
+        body = client.post("/analyze", files={"file": ("xray.png", image_bytes("PNG"), "image/png")}).json()
+    result = body["result"]
+    assert (result["condition"], result["confidence"]) == (condition, confidence)
+    assert ("does not rule out" in result.get("note", "")) == (confidence is None)
+    with localSession() as db:
+        row = db.get(Analysis, body["id"])
+        assert (row.result, row.confidence) == (condition, confidence)
 
 
 def test_labels_match_training_order():

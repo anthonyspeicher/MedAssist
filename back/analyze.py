@@ -14,6 +14,11 @@ CONDITIONS = [
 model = tf.keras.models.load_model(Path(__file__).parent / "medassist.keras")
 IMG_HEIGHT, IMG_WIDTH = model.input_shape[1:3]
 
+# Below this top score the answer is "No clear finding". It belongs to this model.
+# train.py prints the most balanced value (0.22 here); 0.20 is slightly lower, to miss fewer conditions.
+# On the 17,473 test X-rays: 67% of the healthy ones fall below it, but so do 29% of those with a condition.
+MIN_SCORE = 0.20
+
 MAX_PIXELS = 25_000_000  # chest X-rays are about 4 to 18 million
 
 
@@ -49,4 +54,7 @@ def load_image(path):
 def analyze_image(img):
     probs = model.predict(img[None], verbose=0)[0]
     top = int(probs.argmax())
+    if probs[top] < MIN_SCORE:
+        # no confidence: the score says how likely a condition is, not how sure "no finding" is
+        return {"condition": "No clear finding", "confidence": None, "note": "This does not rule out a condition."}
     return {"condition": CONDITIONS[top], "confidence": round(float(probs[top]), 2)}
