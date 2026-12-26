@@ -36,7 +36,14 @@ def test_upload_is_analyzed_and_saved(tmp_path, monkeypatch, format):
         assert (tmp_path / row.filename).read_bytes() == image
 
 
-@pytest.mark.parametrize("content", [b"", b"not an image", image_bytes("PNG")[:200], image_bytes("JPEG")[:400]])
+@pytest.mark.parametrize("content", [
+    b"",
+    b"not an image",
+    image_bytes("PNG")[:200],
+    image_bytes("JPEG")[:400],
+    image_bytes("PNG").replace(b"\0\0\0\rIHDR", b"\0\0\0\1IHDR"),  # Pillow raises ValueError
+    image_bytes("BMP"),
+])
 def test_unreadable_upload_is_rejected_and_not_kept(tmp_path, monkeypatch, content):
     monkeypatch.setattr(main, "UPLOAD_DIR", str(tmp_path))
     with TestClient(main.app) as client:
@@ -44,6 +51,37 @@ def test_unreadable_upload_is_rejected_and_not_kept(tmp_path, monkeypatch, conte
     assert response.status_code == 400
     assert "PNG" in response.json()["detail"]
     assert list(tmp_path.iterdir()) == []
+
+
+# the second size is also over Pillow's own limit
+@pytest.mark.parametrize("size", [(5001, 5000), (20000, 20000)])
+def test_image_with_too_many_pixels_is_rejected_and_not_kept(tmp_path, monkeypatch, size):
+    monkeypatch.setattr(main, "UPLOAD_DIR", str(tmp_path))
+    data = io.BytesIO()
+    Image.new("1", size).save(data, "PNG")
+    with TestClient(main.app) as client:
+        response = client.post("/analyze", files={"file": ("xray.png", data.getvalue(), "image/png")})
+    assert response.status_code == 413
+    assert "25 megapixels" in response.json()["detail"]
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_image_at_the_pixel_limit_is_read(tmp_path):
+    Image.new("L", (5000, 5000)).save(tmp_path / "xray.png")
+    assert analyze.load_image(str(tmp_path / "xray.png")).shape == (analyze.IMG_HEIGHT, analyze.IMG_WIDTH, 1)
+
+
+def chunks():
+    yield b"x"
+
+
+@pytest.mark.parametrize("content", [bytes(main.MAX_UPLOAD_MB * 1024**2 + 1), chunks()])
+def test_oversized_request_is_refused_and_the_browser_can_read_why(content):
+    with TestClient(main.app) as client:
+        response = client.post("/analyze", content=content, headers={"Origin": "http://localhost:5173"})
+    assert response.status_code == 413
+    assert "20 MB" in response.json()["detail"]
+    assert response.headers["access-control-allow-origin"] == "*"
 
 
 def test_model_failure_is_not_blamed_on_the_upload(tmp_path, monkeypatch):
