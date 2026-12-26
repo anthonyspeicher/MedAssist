@@ -2,6 +2,7 @@ import ast
 import io
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -10,13 +11,19 @@ import main
 from database import Analysis, localSession
 
 
-def test_upload_is_analyzed_and_saved(tmp_path, monkeypatch):
+def image_bytes(format):
+    data = io.BytesIO()
+    Image.new("RGB", (300, 200), "gray").save(data, format)
+    return data.getvalue()
+
+
+@pytest.mark.parametrize("format", ["PNG", "JPEG"])
+def test_upload_is_analyzed_and_saved(tmp_path, monkeypatch, format):
     monkeypatch.setattr(main, "UPLOAD_DIR", str(tmp_path))
-    png = io.BytesIO()
-    Image.new("RGB", (300, 200), "gray").save(png, "PNG")
+    image = image_bytes(format)
 
     with TestClient(main.app) as client:
-        response = client.post("/analyze", files={"file": ("xray.png", png.getvalue(), "image/png")})
+        response = client.post("/analyze", files={"file": ("scans/xray", image, "image/png")})
 
     assert response.status_code == 200
     body = response.json()
@@ -25,7 +32,17 @@ def test_upload_is_analyzed_and_saved(tmp_path, monkeypatch):
     with localSession() as db:
         row = db.get(Analysis, body["id"])
         assert row.result == body["result"]["condition"]
-        assert (tmp_path / row.filename).read_bytes() == png.getvalue()
+        assert (tmp_path / row.filename).read_bytes() == image
+
+
+@pytest.mark.parametrize("content", [b"", b"not an image", image_bytes("PNG")[:200], image_bytes("JPEG")[:400]])
+def test_unreadable_upload_is_rejected_and_not_kept(tmp_path, monkeypatch, content):
+    monkeypatch.setattr(main, "UPLOAD_DIR", str(tmp_path))
+    with TestClient(main.app) as client:
+        response = client.post("/analyze", files={"file": ("xray.png", content, "image/png")})
+    assert response.status_code == 400
+    assert "PNG" in response.json()["detail"]
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_labels_match_training_order():

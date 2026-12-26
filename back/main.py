@@ -1,8 +1,9 @@
-from fastapi import FastAPI, File, UploadFile, Depends
+from fastapi import FastAPI, File, HTTPException, UploadFile, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from analyze import analyze_image
 from database import localSession, Analysis
 from sqlalchemy.orm import Session
+from tensorflow.errors import InvalidArgumentError
 from pathlib import Path
 import uuid
 from database import init_db
@@ -37,13 +38,16 @@ def root():
 @app.post("/analyze")
 async def upload_file(file: UploadFile = File(...), db: Session = Depends(get_db)):
     # save file
-    NEW_NAME = f"{uuid.uuid4()}_{file.filename}"
+    NEW_NAME = f"{uuid.uuid4()}_{Path(file.filename).name}"
     file_path = str(Path(UPLOAD_DIR)) + f"/{NEW_NAME}"
     with open(file_path, "wb") as f:
         f.write(await file.read())
 
-    # is random placeholder function currently
-    result = analyze_image(file_path)
+    try:
+        result = analyze_image(file_path)
+    except InvalidArgumentError:  # the decoder could not read it as an image
+        Path(file_path).unlink()
+        raise HTTPException(400, "Could not read that file. Upload a PNG or JPEG image.") from None
 
     # db entry with correct column names this time
     db_entry = Analysis(
