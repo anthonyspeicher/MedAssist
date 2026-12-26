@@ -18,7 +18,7 @@ def load_image(path):
     return tf.image.resize(img, (IMG_HEIGHT, IMG_WIDTH))
 
 
-def analyze_image(file_path):
-    probs = model.predict(load_image(str(file_path))[None], verbose=0)[0]
+def analyze_image(img):
+    probs = model.predict(img[None], verbose=0)[0]
     top = int(probs.argmax())
     return {"condition": CONDITIONS[top], "confidence": round(float(probs[top]), 2)}

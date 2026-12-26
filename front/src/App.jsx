@@ -31,7 +31,8 @@ export default function App() {
       });
 
       const data = await res.json();
-      setResult(data);
+      if (res.ok) setResult(data);
+      else alert(data.detail);
     } catch (err) {
       alert("Unable to connect to backend.");
       console.error(err);
