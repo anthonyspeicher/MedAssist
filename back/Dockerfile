@@ -16,4 +16,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 # expose and run server
 COPY . .
 EXPOSE 8000
+# runs as root: compose mounts the source and uploads folders from the host
+# nosemgrep: missing-user
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

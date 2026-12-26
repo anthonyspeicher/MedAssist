@@ -1,0 +1,25 @@
+# Known vulnerabilities in the pinned packages. Separate from the tests because new
+# advisories appear without any change here and should not block unrelated work.
+# Accept one that has no fix in an osv-scanner.toml next to its lockfile (back or front), with the reason.
+name: dependencies
+
+on:
+  schedule:
+    - cron: "23 11 * * 1"
+  push:
+    paths: ["back/uv.lock", "front/package-lock.json", "**/osv-scanner.toml", ".github/workflows/dependencies.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  osv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sSfLo /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          echo "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f  /tmp/osv-scanner" | sha256sum -c
+          chmod +x /tmp/osv-scanner
+          /tmp/osv-scanner scan -L back/uv.lock -L front/package-lock.json

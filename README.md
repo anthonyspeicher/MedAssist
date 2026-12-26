@@ -29,3 +29,6 @@ If you would like to train your own model:
 > [!NOTE] If the database takes more than 100s to start, the backend will fail to connect.
 
 2. Visit the URL given by the frontend service starting, likely [localhost](http://localhost:5173/)
+
+## Checks
+Run `./check` for lint, secret and security scans, the frontend build and the backend tests. It needs [uv](https://docs.astral.sh/uv/), npm and [gitleaks](https://github.com/gitleaks/gitleaks). Run `git config core.hooksPath .githooks` once per clone to run it before every commit.

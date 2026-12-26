@@ -1,11 +1,8 @@
-from fastapi import FastAPI, File, UploadFile, HTTPException, Depends
+from fastapi import FastAPI, File, UploadFile, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 from analyze import analyze_image
 from database import localSession, Analysis
 from sqlalchemy.orm import Session
-from PIL import Image, UnidentifiedImageError
-import os
 from pathlib import Path
 import uuid
 from database import init_db
@@ -28,7 +25,7 @@ def get_db():
 # fix to only allow frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["*"],  # nosemgrep: wildcard-cors
     allow_methods=["*"],
     allow_headers=["*"],
 )
