@@ -109,3 +109,10 @@ train(1e-4, EPOCHS, [
 # test model
 loss, auc = model.evaluate(test_ds)
 print(f"Tested loss: {loss}  Tested AUC: {auc}")
+
+# MIN_SCORE for analyze.py: the top score that best separates X-rays with and without a condition
+top = model.predict(val_ds).max(axis=1)
+sick = labels[val_mask].any(axis=1).to_numpy()
+cutoffs = np.arange(0.05, 0.60, 0.01)
+balance = [(top[sick] >= c).mean() + (top[~sick] < c).mean() for c in cutoffs]
+print(f"Best MIN_SCORE: {cutoffs[np.argmax(balance)]:.2f}")

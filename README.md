@@ -17,6 +17,8 @@ A chest X-ray diagnostic tool that classifies images of chest X-rays as 0 or mor
 
 This is accomplished through a trained neural network that identifies these conditions and reports results to the user. Huge thanks to Ronald Summers and NIHCC for curating the dataset, which can be found at https://nihcc.app.box.com/v/ChestXray-NIHCC/folder/37178474737.
 
+When no condition scores high enough, the answer is "No clear finding". That is not a clean bill of health: on test X-rays with a condition, about 3 in 10 get this answer. The reverse also happens: about 1 in 3 healthy ones still get a condition named.
+
 ## Setup
 If you would like to train your own model:
 1. Navigate to the [data] (back/data) folder and run `bash download_images.sh`
